@@ -25,11 +25,18 @@
 #if !CONFIG_MUSE_CONSOLE_UART
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#include "hal/usb_serial_jtag_ll.h"
 
 esp_err_t muse_console_install(size_t rx_buf)
 {
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     cfg.rx_buffer_size = rx_buf;
+    /* Firmware that ran before can leave the port's interrupts on across a
+     * reset (Arduino's HWCDC its IN-token, DTR/RTS-change and line-coding
+     * ones; M5Stack's CoreMatrix factory firmware the SOF one). The driver's
+     * handler doesn't clear those, so it would run without end. As
+     * sdk_token_console.c; the driver turns on the ones it uses. */
+    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_LL_INTR_MASK);
     esp_err_t err = usb_serial_jtag_driver_install(&cfg);
 #if CONFIG_VFS_SUPPORT_IO && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED
     /* IDF builds this VFS only for a USB Serial/JTAG console. */
